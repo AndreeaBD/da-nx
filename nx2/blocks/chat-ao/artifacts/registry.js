@@ -1,4 +1,5 @@
 import { html, nothing } from 'da-lit';
+import { isVisible, resolveProps } from './utils/data-layer.js';
 
 const renderers = new Map();
 
@@ -7,6 +8,10 @@ const STRUCTURAL_KEYS = new Set(['id', 'component', 'child', 'children']);
 
 export function registerArtifact(type, renderFn) {
   renderers.set(type, renderFn);
+}
+
+export function getRegisteredArtifactTypes() {
+  return [...renderers.keys()];
 }
 
 export function renderFallback(fallbackText) {
@@ -29,21 +34,43 @@ function flatFields(node) {
   return Object.fromEntries(Object.entries(node).filter(([key]) => !STRUCTURAL_KEYS.has(key)));
 }
 
+function unsupported({ fallbackText, ctx, type, message }) {
+  // Inside a surface, failures are collected so the artifact shows one fallback, not one per leaf.
+  if (ctx?.onFallback) {
+    ctx.onFallback(type);
+    return nothing;
+  }
+  return renderFallback(fallbackText || message);
+}
+
+function flatProps(node, ctx) {
+  const props = resolveProps(flatFields(node), ctx);
+  return node.action === undefined ? props : { ...props, action: node.action };
+}
+
 // LLM-authored props aren't guaranteed to match a renderer's expectations, so
 // an unknown type or a throwing renderer both degrade to text_fallback.
+// Flat records have bindings and function calls resolved here, so renderers only see literals.
 export function renderArtifactNode(node, fallbackText, ctx = {}) {
   const flat = isFlatRecord(node);
   const type = flat ? node.component : node?.type;
   const renderFn = renderers.get(type);
-  if (!renderFn) return renderFallback(fallbackText || `Unsupported content (${type}).`);
+  if (!renderFn) {
+    return unsupported({
+      fallbackText, ctx, type, message: `Unsupported content (${type}).`,
+    });
+  }
+  if (flat && !isVisible(node.visible, ctx)) return nothing;
   // Flat records reference children by id; legacy nodes nest them either at
   // the node level or hoisted into props — support both.
   const children = flat ? flatChildRefs(node) : node.children ?? node.props?.children ?? [];
-  const props = flat ? flatFields(node) : node.props;
+  const props = flat ? flatProps(node, ctx) : node.props;
   try {
-    return renderFn({ ...props, children }, { ...ctx, fallbackText });
+    return renderFn({ ...props, children }, {
+      ...ctx, fallbackText, componentId: node?.id, record: flat ? node : undefined,
+    });
   } catch {
-    return renderFallback(fallbackText);
+    return unsupported({ fallbackText, ctx, type });
   }
 }
 

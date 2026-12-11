@@ -308,6 +308,7 @@ export default class NxChatAo extends LitElement {
       styles, buttonStyle, spinnerStyle, artifactStyle, chatStatusStyle,
     ];
     this._initController();
+    this.shadowRoot.addEventListener('nx-a2ui-action', this._onArtifactAction);
     this._unsubscribeHash = hashChange.subscribe((state) => {
       if (!this._explicitContext) this._applyContext(state);
     });
@@ -324,6 +325,7 @@ export default class NxChatAo extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback();
     this._promptRequest = undefined;
+    this.shadowRoot?.removeEventListener('nx-a2ui-action', this._onArtifactAction);
     this._releaseSession?.();
     this._releaseSession = undefined;
     this._session = undefined;
@@ -374,6 +376,14 @@ export default class NxChatAo extends LitElement {
     const args = [text, context, attachments];
     if (this._session) return this._session.send({ context: this._context, args });
     return !!this._controller && this._controller.sendMessage(...args) !== false;
+  };
+
+  // Artifact buttons that post a follow-up turn (sendToChat) go through the normal send path.
+  _onArtifactAction = (e) => {
+    const { name, message } = e.detail ?? {};
+    if (name !== 'sendToChat' || typeof message !== 'string' || !message.trim()) return;
+    e.stopPropagation();
+    this._submit({ text: message });
   };
 
   // CMA never shows Coworker items; Coworker shows "Continue in Coworker" with an episode.

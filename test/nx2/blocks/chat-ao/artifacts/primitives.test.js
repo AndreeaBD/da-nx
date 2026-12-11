@@ -71,9 +71,8 @@ describe('artifacts Text', () => {
 
   [
     { text: undefined }, { text: 0 }, { text: { path: '/title' } }, { style: 'unknown' },
-    { style: { path: '/style' } }, { type: 'script' }, { type: '__proto__' },
-    { type: null }, { type: { path: '/type' } }, { size: 'huge' }, { wrap: 'unknown' },
-    { size: { path: '/size' } }, { wrap: { path: '/wrap' } },
+    { type: 'script' }, { type: '__proto__' }, { type: null }, { size: 'huge' },
+    { wrap: 'unknown' },
   ].forEach((fields) => {
     it(`falls back for unsupported Text content ${JSON.stringify(fields)}`, () => {
       expectFallback('Text', { text: 'Summary', ...fields });
@@ -128,9 +127,7 @@ describe('artifacts Link', () => {
     { href: 'javascript:alert(1)' },
     { href: { path: '/url' } }, { label: '' }, { label: '  ' },
     { label: { path: '/label' } }, { action: { call: 'sendToChat' } }, { action: null },
-    { variant: 'unknown' }, { variant: { path: '/variant' } },
-    { isQuiet: 'true' }, { isStandalone: { path: '/standalone' } },
-    { openInNewTab: { path: '/newTab' } },
+    { variant: 'unknown' }, { isQuiet: 'true' },
   ].forEach((unsupported) => {
     it(`falls back for unsupported Link content ${JSON.stringify(unsupported)}`, () => {
       const host = expectFallback('Link', { ...fields, ...unsupported });
@@ -171,9 +168,7 @@ describe('artifacts Badge', () => {
 
   [
     { label: undefined }, { label: '' }, { label: '  ' }, { label: { path: '/label' } },
-    { variant: 'purple' }, { variant: { path: '/variant' } },
-    { fillStyle: 'unknown' }, { fillStyle: { call: 'formatString' } }, { size: 'XS' },
-    { size: { path: '/size' } },
+    { variant: 'purple' }, { fillStyle: 'unknown' }, { size: 'XS' },
   ].forEach((unsupported) => {
     it(`falls back for unsupported Badge content ${JSON.stringify(unsupported)}`, () => {
       expectFallback('Badge', { label: 'Active', ...unsupported });
@@ -207,12 +202,15 @@ describe('artifact primitive integration', () => {
   });
 
   records.forEach(({ component, ...fields }) => {
-    it(`respects literal visibility for ${component} without accepting bindings`, () => {
-      const host = mount(component, { ...fields, visible: false });
-      expect(host.textContent.trim()).to.equal('');
-      expect(host.querySelector('.ui-artifact').children).to.have.length(0);
-      [null, 'false', 0, { path: '/visible' }].forEach((visible) => {
-        expectFallback(component, { ...fields, visible });
+    it(`evaluates visibility for ${component} and keeps invalid shapes visible`, () => {
+      [false, { path: '/visible' }, { call: 'not', args: { value: true } }].forEach((visible) => {
+        const host = mount(component, { ...fields, visible });
+        expect(host.querySelector('.ui-artifact').children).to.have.length(0);
+      });
+      [null, 'false', 0, { call: 'unknownFn' }].forEach((visible) => {
+        const host = mount(component, { ...fields, visible });
+        expect(host.querySelector('.ui-artifact-fallback')).to.equal(null);
+        expect(host.querySelector('.ui-artifact').children).to.have.length(1);
       });
     });
   });

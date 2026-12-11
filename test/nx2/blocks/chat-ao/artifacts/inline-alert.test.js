@@ -23,7 +23,7 @@ describe('artifacts InlineAlert', () => {
     const text = host.querySelector('.ui-artifact-alert-text');
     expect(text.querySelector('strong').textContent).to.equal('Dataflow failure detected');
     expect(text.textContent).to.equal(`Dataflow failure detected ${description}`);
-    expect(host.querySelector('.ui-artifact-fallback')).to.equal(null);
+    expect(!!host.querySelector('.ui-artifact-fallback')).to.equal(false);
     expect(host.querySelector('.ui-artifact-alert-icon').getAttribute('aria-hidden')).to.equal('true');
   });
 
@@ -42,7 +42,7 @@ describe('artifacts InlineAlert', () => {
   it('renders the description alone without a leading space', () => {
     const host = mount(alertRecord({ description: 'Just a description.' }));
     expect(host.querySelector('.ui-artifact-alert-text').textContent).to.equal('Just a description.');
-    expect(host.querySelector('strong')).to.equal(null);
+    expect(!!host.querySelector('strong')).to.equal(false);
   });
 
   it('supports an optional title without a description', () => {
@@ -63,27 +63,39 @@ describe('artifacts InlineAlert', () => {
     const host = mount(alertRecord({
       title: '<img src=x onerror=alert(1)>', description: '<script>alert(1)</script>',
     }));
-    expect(host.querySelector('img, script')).to.equal(null);
+    expect(!!host.querySelector('img, script')).to.equal(false);
     expect(host.querySelector('.ui-artifact-alert-text').textContent)
       .to.equal('<img src=x onerror=alert(1)> <script>alert(1)</script>');
   });
 
   [
     { variant: 'unknown' },
-    { variant: { path: '/variant' } },
-    { title: { path: '/title' } },
-    { description: { path: '/description' } },
+    { variant: { call: 'formatString' } },
   ].forEach((fields) => {
     it(`uses the artifact fallback for unsupported fields ${JSON.stringify(fields)}`, () => {
       const host = mount(alertRecord(fields), 'Review the dataflow.');
-      expect(host.querySelector('.ui-artifact-alert')).to.equal(null);
+      expect(!!host.querySelector('.ui-artifact-alert')).to.equal(false);
       expect(host.querySelector('.ui-artifact-fallback').textContent).to.equal('Review the dataflow.');
     });
   });
 
+  it('resolves variant, title and description bindings', () => {
+    const host = document.createElement('div');
+    render(renderUiArtifact({
+      dataModel: { alert: { variant: 'notice', title: 'Heads up', description: 'Check it.' } },
+      components: [alertRecord({
+        variant: { path: '/alert/variant' },
+        title: { path: '/alert/title' },
+        description: { path: '/alert/description' },
+      })],
+    }), host);
+    expect(host.querySelector('.ui-artifact-alert').textContent).to.contain('Heads up');
+    expect(host.querySelector('.ui-artifact-alert').textContent).to.contain('Check it.');
+  });
+
   it('does not register the retired Alert component as an alias', () => {
     const host = mount({ id: 'root', component: 'Alert', message: 'Retired' }, 'Retired notice.');
-    expect(host.querySelector('.ui-artifact-alert')).to.equal(null);
+    expect(!!host.querySelector('.ui-artifact-alert')).to.equal(false);
     expect(host.querySelector('.ui-artifact-fallback').textContent).to.equal('Retired notice.');
   });
 });

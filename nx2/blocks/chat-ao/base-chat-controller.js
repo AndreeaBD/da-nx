@@ -17,6 +17,7 @@ import {
 import { buildFailedUploadsText, buildClientContext } from './utils/user-context.js';
 import { uploadAttachment, getOrgId } from './utils/uploads.js';
 import { resolveChatBases } from './utils/endpoints.js';
+import { resolveExperienceUrl } from './coworker/endpoints.js';
 import { resolveManifestId } from './utils/manifest.js';
 import {
   toUiArtifact, fetchTurnEvents, extractToolCalls,
@@ -33,6 +34,7 @@ const EVENT_HANDLERS = new Map([
   [AO_EVENT.TEXT_DELTA, '_onTextDelta'],
   [AO_EVENT.TEXT_DONE, '_onTextDone'],
   [AO_EVENT.UI_ARTIFACT_CREATED, '_onUiArtifactCreated'],
+  [AO_EVENT.UI_ARTIFACT_UPDATED, '_onUiArtifactUpdated'],
   [AO_EVENT.TOOL_CALL_DETECTED, '_onToolCallDetected'],
   [AO_EVENT.TOOL_CALL_START, '_onToolCallStart'],
   [AO_EVENT.TOOL_CALL_END, '_onToolCallEnd'],
@@ -206,6 +208,7 @@ export default class BaseChatController {
         'x-user-id': userId,
         'x-user-name': name,
         'x-user-surface': 'experienceworkspace',
+        'x-experience-url': resolveExperienceUrl(projectedProductContext),
         ...(siteId ? { 'x-site': siteId } : {}),
       },
       wsBase: resolveChatBases({ harness: 'coworker', projectedProductContext }).wsBase,
@@ -354,6 +357,20 @@ export default class BaseChatController {
     const artifact = evt.data?.artifact;
     if (!artifact) return;
     this._messages = [...this._messages, { role: 'assistant', uiArtifact: toUiArtifact(artifact) }];
+    this._update();
+  }
+
+  // AO re-emits the whole artifact; replace it in place so two-pass artifacts update in situ.
+  _onUiArtifactUpdated(evt) {
+    const artifact = evt.data?.artifact;
+    if (!artifact) return;
+    const uiArtifact = toUiArtifact(artifact);
+    const index = this._messages.findIndex((msg) => msg.uiArtifact?.id === artifact.id);
+    if (index < 0) {
+      this._onUiArtifactCreated(evt);
+      return;
+    }
+    this._messages = this._messages.map((msg, i) => (i === index ? { ...msg, uiArtifact } : msg));
     this._update();
   }
 

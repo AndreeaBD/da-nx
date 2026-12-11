@@ -52,7 +52,7 @@ describe('artifacts CodeBlock', () => {
   it('omits the language label when no language is given', () => {
     const host = mount(codeArtifact({ code: 'echo hi' }));
 
-    expect(host.querySelector('.code-block-lang')).to.equal(null);
+    expect(!!host.querySelector('.code-block-lang')).to.equal(false);
   });
 
   it('renders a copy button', () => {
@@ -75,7 +75,7 @@ describe('artifacts CodeBlock', () => {
     expect(host.querySelector('.ui-artifact-title').textContent).to.equal('Sample Python');
     expect(host.querySelector('code').textContent).to.equal(PYTHON);
     expect(host.querySelector('.code-block-lang').textContent).to.equal('python');
-    expect(host.querySelector('img, script, .ui-artifact-fallback')).to.equal(null);
+    expect(!!host.querySelector('img, script, .ui-artifact-fallback')).to.equal(false);
   });
 
   it('copies the original code', () => {
@@ -96,7 +96,7 @@ describe('artifacts CodeBlock', () => {
     const text = 'const value = "<img src=x onerror=alert(1)>";';
     const host = mount(codeArtifact({ language: 'javascript', code: text }));
     expect(host.querySelector('code').textContent).to.equal(text);
-    expect(host.querySelector('img')).to.equal(null);
+    expect(!!host.querySelector('img')).to.equal(false);
   });
 
   it('replaces the code when the artifact is rendered again', () => {
@@ -106,14 +106,15 @@ describe('artifacts CodeBlock', () => {
     expect(host.querySelector('.code-block-lang').textContent).to.equal('css');
   });
 
-  [{ code: { path: '/code' } }, { code: 'text', language: { path: '/language' } }].forEach((props) => {
-    it(`uses the artifact fallback for nonliteral fields ${JSON.stringify(props)}`, () => {
-      const host = mount(renderUiArtifact({
-        components: [{ id: 'root', component: 'CodeBlock', ...props }],
-        textFallback: 'Code sample.',
-      }));
-      expect(host.querySelector('code')).to.equal(null);
-      expect(host.querySelector('.ui-artifact-fallback').textContent).to.equal('Code sample.');
-    });
+  it('resolves code and language bindings from the data model', () => {
+    const host = mount(renderUiArtifact({
+      dataModel: { code: 'const a = 1;', language: 'javascript' },
+      components: [{
+        id: 'root', component: 'CodeBlock', code: { path: '/code' }, language: { path: '/language' },
+      }],
+      textFallback: 'Code sample.',
+    }));
+    expect(host.querySelector('code').textContent).to.equal('const a = 1;');
+    expect(host.querySelector('.code-block-lang').textContent).to.equal('javascript');
   });
 });

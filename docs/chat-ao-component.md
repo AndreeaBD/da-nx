@@ -855,6 +855,36 @@ resolved by `_resolveManifest()`:
 - With neither set, `manifestId` is the default (`AO_MANIFEST_ID`,
   `experience-workspace`).
 
+## A2UI artifacts
+
+`UI_ARTIFACT_CREATED` artifacts render through `artifacts/index.js`. Flat A2UI
+surfaces (`{ components: [{ id, component, ...fields }], dataModel }`) mount as
+`<nx-a2ui-surface>` (`artifacts/surface.js`), which owns a copy of the data
+model and a small view-state store (`uiState`). Each component stays a plain
+Lit render function registered with `registerArtifact()`; `renderArtifactNode`
+resolves every field first, so components only ever see literals.
+
+- **Data layer** (`artifacts/utils/data-layer.js`): `{path}` bindings are JSON
+  pointers into the data model; relative paths resolve against the current
+  row scope (`ctx.scope`). `{call, args}` expressions support `fallback`,
+  `required`, `template` (ICU-style plural/select, `utils/template.js`), `equals`,
+  `not`, `or`, `and`, `count`, `gte`, `lte`, `matches`, `stringify`, plus `pipe`
+  and `branch`. `visible` takes a boolean or any expression. Unknown calls
+  resolve to `undefined` instead of throwing.
+- **Actions** (`artifacts/utils/actions.js`): `setValue` writes the local data
+  model only inside a Tile's `writablePaths`; `sendToChat` bubbles an
+  `nx-a2ui-action` event that `chat-ao.js` submits as a user message; `openUrl`
+  is limited to https Experience Cloud, AEM author and da.live hosts;
+  `copyToClipboard`. `{event}` actions bubble as `nx-a2ui-action` too and are
+  otherwise ignored.
+- **Fallback:** one unsupported or failing component replaces the whole
+  artifact with a single `textFallback`, never one per leaf.
+- **`ui_artifact_updated`** replaces the artifact with the same id in place
+  (keeping its `dataModel`), and appends it when the id is unknown. The surface
+  re-seeds its data model and view state from the new artifact.
+- **`x-experience-url`** is sent on the AO connection (`resolveExperienceUrl`,
+  `coworker/endpoints.js`), so CF skills can build Experience Cloud editor links.
+
 ## AO wire-protocol notes
 
 - **First-op restriction.** A fresh WebSocket connection's first substantive

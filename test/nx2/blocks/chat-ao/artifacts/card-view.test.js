@@ -8,11 +8,12 @@ const ITEMS = [
   { id: 'aud-3', title: 'Loyalty Tier – Platinum', description: '6,120 profiles · Edge · Last updated Oct 20' },
 ];
 
-function mount(fields, textFallback) {
+function mount(fields, textFallback, dataModel) {
   const host = document.createElement('div');
   render(renderUiArtifact({
     components: [{ id: 'root', component: 'CardView', items: ITEMS, ...fields }],
     textFallback,
+    dataModel,
   }), host);
   return host;
 }
@@ -114,8 +115,23 @@ describe('artifacts CardView', () => {
     expect(host.querySelector('h4').textContent).to.equal(ITEMS[0].title);
   });
 
+  it('resolves label, description and image bindings against the data model', () => {
+    const imageSrc = `${window.location.origin}/img/icons/s2-icon-image-20-n.svg`;
+    const host = mount({
+      label: { path: '/label' },
+      items: [{
+        id: 'a', title: 'Audience', description: { path: '/description' }, imageSrc: { path: '/image' },
+      }],
+    }, undefined, { label: 'Bound', description: 'Bound description', image: imageSrc });
+    expect(host.querySelector('.ui-artifact-card-view-label').textContent).to.equal('Bound');
+    expect(host.querySelector('.ui-artifact-card-view-description').textContent)
+      .to.equal('Bound description');
+    expect(host.querySelector('img').getAttribute('src')).to.equal(imageSrc);
+    expect(!!host.querySelector('.ui-artifact-fallback')).to.equal(false);
+  });
+
   [
-    '', null, 42, { path: '/image' }, { call: 'imageUrl' },
+    '', null, 42, { call: 'imageUrl' },
     '/relative.png', '//example.com/image.png', 'https://', 'https://[invalid',
     'data:image/svg+xml,<svg/>',
     // eslint-disable-next-line no-script-url -- malicious image-source fixture
@@ -123,14 +139,13 @@ describe('artifacts CardView', () => {
   ].forEach((imageSrc) => {
     it(`uses the artifact fallback for unsupported imageSrc ${JSON.stringify(imageSrc)}`, () => {
       const host = mount({ items: [{ ...ITEMS[0], imageSrc }] }, 'Image cards unavailable.');
-      expect(host.querySelector('img, .ui-artifact-card-view')).to.equal(null);
+      expect(!!host.querySelector('img, .ui-artifact-card-view')).to.equal(false);
       expect(host.querySelector('.ui-artifact-fallback').textContent)
         .to.equal('Image cards unavailable.');
     });
   });
 
   [
-    { label: { path: '/label' } },
     { size: 'unknown' },
     { selectionMode: 'single' },
     { selectionMode: 'multiple' },
@@ -139,12 +154,11 @@ describe('artifacts CardView', () => {
     { items: [null] },
     { items: [{ id: '', title: 'Audience' }] },
     { items: [{ id: 'a', title: { path: '/title' } }] },
-    { items: [{ id: 'a', title: 'Audience', description: { path: '/description' } }] },
     { items: [{ id: 'a', title: 'Audience', actions: [] }] },
   ].forEach((fields) => {
     it(`uses the artifact fallback for unsupported content ${JSON.stringify(fields)}`, () => {
       const host = mount(fields, 'Active Audiences: three audiences.');
-      expect(host.querySelector('.ui-artifact-card-view')).to.equal(null);
+      expect(!!host.querySelector('.ui-artifact-card-view')).to.equal(false);
       expect(host.querySelector('.ui-artifact-fallback').textContent)
         .to.equal('Active Audiences: three audiences.');
     });

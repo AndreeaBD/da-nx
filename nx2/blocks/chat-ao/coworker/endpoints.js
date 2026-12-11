@@ -21,3 +21,11 @@ export function resolveAoWsBase(projectedProductContext) {
   const loc = resolveAoLocation(projectedProductContext);
   return loc ? `wss://agent-orchestrator-${loc.environment}-${loc.region}.adobe.io` : AO_WS_BASE;
 }
+
+// AEM skills build editor deep links from this, so it must match the AO environment's shell.
+export function resolveExperienceUrl(projectedProductContext) {
+  const env = resolveAoLocation(projectedProductContext)?.environment;
+  return env === 'stage' || env === 'dev'
+    ? 'https://experience-stage.adobe.com'
+    : 'https://experience.adobe.com';
+}

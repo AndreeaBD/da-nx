@@ -14,9 +14,11 @@ export async function fetchEpisodes(limit) {
 }
 
 export function toUiArtifact(artifact) {
+  const dataModel = artifact.a2ui_surface?.data_model;
   return {
     id: artifact.id,
     components: artifact.a2ui_surface?.components ?? [],
+    ...(dataModel && typeof dataModel === 'object' ? { dataModel } : {}),
     textFallback: artifact.text_fallback,
     title: artifact.display_hints?.title,
   };

@@ -1,12 +1,12 @@
 import { html, nothing } from 'da-lit';
 import { registerArtifact, renderChildren } from './registry.js';
 
+// Runtime-only Tile props (computed, watches, …) are ignored; the surface reads writablePaths.
 registerArtifact('Tile', ({
-  title = '', description = '', visible = true, children, ...unsupported
+  title = '', description = '', visible = true, children,
 }, ctx) => {
   if (typeof title !== 'string' || typeof description !== 'string'
-    || typeof visible !== 'boolean' || !Array.isArray(children) || children.length !== 1
-    || Object.keys(unsupported).length) {
+    || typeof visible !== 'boolean' || !Array.isArray(children) || children.length !== 1) {
     throw new Error('Unsupported Tile content.');
   }
   if (!visible) return nothing;

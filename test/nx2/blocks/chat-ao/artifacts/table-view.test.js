@@ -52,7 +52,7 @@ describe('artifacts TableView', () => {
     expect([...host.querySelectorAll('tbody th, tbody td')].map((cell) => cell.textContent))
       .to.deep.equal(ITEMS.flatMap((row) => COLUMNS.map((col) => row[col.id])));
     expect(host.querySelector('button').textContent).to.equal('Download CSV');
-    expect(host.querySelector('input, select, .ui-artifact-fallback')).to.equal(null);
+    expect(!!host.querySelector('input, select, .ui-artifact-fallback')).to.equal(false);
   });
 
   it('renders literal zero and false, with blank null or absent cells', () => {
@@ -62,7 +62,7 @@ describe('artifacts TableView', () => {
     });
     expect([...host.querySelectorAll('td')].map((cell) => cell.textContent))
       .to.deep.equal(['0', 'false', '', '']);
-    expect(host.querySelector('button, caption')).to.equal(null);
+    expect(!!host.querySelector('button, caption')).to.equal(false);
   });
 
   it('renders an empty table when columns and items are empty', () => {
@@ -85,7 +85,7 @@ describe('artifacts TableView', () => {
     const host = mount({
       label: text, columns: [{ id: 'value', name: text }], items: [{ id: 'a', value: text }],
     });
-    expect(host.querySelector('img')).to.equal(null);
+    expect(!!host.querySelector('img')).to.equal(false);
     expect(host.querySelector('caption').textContent).to.equal(text);
     expect(host.querySelector('thead th').textContent).to.equal(text);
     expect(host.querySelector('td').textContent).to.equal(text);
@@ -126,7 +126,7 @@ describe('artifacts TableView', () => {
       const bytes = new Uint8Array(await blob.arrayBuffer());
       expect([...bytes.slice(0, 3)]).to.deep.equal([239, 187, 191]);
       expect(await blob.text()).to.equal(tableToCsv({ columns: COLUMNS, items: ITEMS }));
-      expect(document.querySelector('a[download="table.csv"]')).to.equal(null);
+      expect(!!document.querySelector('a[download="table.csv"]')).to.equal(false);
       await new Promise((resolve) => { setTimeout(resolve, 0); });
       expect(revoked).to.deep.equal(['blob:table-test']);
     } finally {
@@ -137,7 +137,7 @@ describe('artifacts TableView', () => {
   });
 
   [
-    { label: { path: '/label' } },
+    { label: { call: 'formatString' } },
     { columns: undefined },
     { columns: [{ key: 'name', label: 'Name' }] },
     { columns: [{ id: 'name', name: { path: '/name' } }] },
@@ -156,7 +156,7 @@ describe('artifacts TableView', () => {
   ].forEach((fields) => {
     it(`uses text fallback for unsupported content ${JSON.stringify(fields)}`, () => {
       const host = mount(fields, 'Dataflow health summary.');
-      expect(host.querySelector('table, button')).to.equal(null);
+      expect(!!host.querySelector('table, button')).to.equal(false);
       expect(host.querySelector('.ui-artifact-fallback').textContent).to.equal('Dataflow health summary.');
     });
   });

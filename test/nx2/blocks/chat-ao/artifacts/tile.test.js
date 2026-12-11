@@ -31,7 +31,7 @@ describe('artifacts Tile', () => {
       { id: 'badgeRow', component: 'Row', children: badges.map(({ id }) => id) },
       ...badges,
     ]);
-    expect(host.querySelector('.ui-artifact-fallback')).to.equal(null);
+    expect(!!host.querySelector('.ui-artifact-fallback')).to.equal(false);
     expect(host.querySelectorAll('.ui-artifact-tile')).to.have.length(1);
     const tile = host.querySelector('.ui-artifact-tile');
     expect(tile.querySelector('h3').textContent).to.equal(title);
@@ -43,14 +43,14 @@ describe('artifacts Tile', () => {
 
   it('allows a child without an optional title or description', () => {
     const host = mount();
-    expect(host.querySelector('.ui-artifact-tile-title, .ui-artifact-tile-description')).to.equal(null);
+    expect(!!host.querySelector('.ui-artifact-tile-title, .ui-artifact-tile-description')).to.equal(false);
     expect(host.querySelector('.ui-artifact-tile .ui-artifact-text').textContent).to.equal(BODY.text);
   });
 
   it('renders title and description as literal text rather than HTML or Markdown', () => {
     const text = '<img src=x onerror=alert(1)> **Campaign**';
     const host = mount({ title: text, description: text });
-    expect(host.querySelector('img, strong')).to.equal(null);
+    expect(!!host.querySelector('img, strong')).to.equal(false);
     expect(host.querySelector('h3').textContent).to.equal(text);
     expect(host.querySelector('.ui-artifact-tile-description').textContent).to.equal(text);
   });
@@ -74,24 +74,45 @@ describe('artifacts Tile', () => {
     expect(host.textContent.trim()).to.equal('');
   });
 
-  it('keeps an unsupported child on the normal fallback path', () => {
+  it('shows one artifact-level fallback for an unsupported child', () => {
     const host = mount({}, [{ id: 'body', component: 'Unknown' }]);
-    expect(host.querySelector('.ui-artifact-tile .ui-artifact-fallback').textContent)
-      .to.equal(FALLBACK);
+    expect(!!host.querySelector('.ui-artifact-tile .ui-artifact-fallback')).to.equal(false);
+    expect(host.querySelectorAll('.ui-artifact-fallback')).to.have.length(1);
+    expect(host.querySelector('.ui-artifact-fallback').textContent).to.equal(FALLBACK);
+  });
+
+  it('resolves title and visible bindings from the data model', () => {
+    const host = document.createElement('div');
+    render(renderUiArtifact({
+      textFallback: FALLBACK,
+      dataModel: { title: 'Bound title', show: true },
+      components: [
+        { id: 'root', component: 'Tile', child: 'body', title: { path: '/title' }, visible: { path: '/show' } },
+        BODY,
+      ],
+    }), host);
+    expect(host.querySelector('.ui-artifact-tile-title').textContent).to.equal('Bound title');
   });
 
   [
-    { title: { path: '/title' } }, { title: 42 }, { description: null },
-    { description: { call: 'formatString' } }, { visible: 'false' },
-    { visible: { path: '/visible' } }, { child: undefined },
-    { children: ['body', 'other'] }, { layout: 'horizontal' }, { grow: true },
-    { agentActions: [] }, { apiActions: {} }, { writablePaths: ['/draft'] },
-    { computed: {} }, { loadOnMount: [] }, { onUnmount: [] }, { watches: [] },
-    { onRetry: { call: 'retry' } }, { onRemove: { call: 'remove' } },
+    { layout: 'horizontal' }, { grow: true }, { agentActions: [] }, { apiActions: {} },
+    { writablePaths: ['/draft'] }, { computed: {} }, { loadOnMount: [] }, { onUnmount: [] },
+    { watches: [] }, { onRetry: { call: 'retry' } }, { onRemove: { call: 'remove' } },
   ].forEach((fields) => {
-    it(`falls back rather than implying support for ${JSON.stringify(fields)}`, () => {
+    it(`ignores runtime-only Tile props ${JSON.stringify(fields)}`, () => {
       const host = mount(fields);
-      expect(host.querySelector('.ui-artifact-tile')).to.equal(null);
+      expect(!!host.querySelector('.ui-artifact-tile')).to.equal(true);
+      expect(!!host.querySelector('.ui-artifact-fallback')).to.equal(false);
+    });
+  });
+
+  [
+    { title: 42 }, { description: null }, { description: { call: 'formatString' } },
+    { child: undefined }, { children: ['body', 'other'] },
+  ].forEach((fields) => {
+    it(`falls back for unsupported content ${JSON.stringify(fields)}`, () => {
+      const host = mount(fields);
+      expect(!!host.querySelector('.ui-artifact-tile')).to.equal(false);
       expect(host.querySelector('.ui-artifact-fallback').textContent).to.equal(FALLBACK);
     });
   });

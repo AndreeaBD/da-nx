@@ -41,7 +41,7 @@ describe('artifacts MetricCard', () => {
     expect(host.querySelector('.ui-artifact-metric-value').textContent).to.equal('$128,450');
     expect(host.querySelector('.ui-artifact-metric-trend-up').textContent.trim())
       .to.equal('↑ +12.4% vs. last month');
-    expect(host.querySelector('.ui-artifact-fallback')).to.equal(null);
+    expect(!!host.querySelector('.ui-artifact-fallback')).to.equal(false);
   });
 
   [
@@ -69,11 +69,10 @@ describe('artifacts MetricCard', () => {
 
   [
     { call: 'unknownFunction', args: {} },
-    { path: '/revenue' },
     { call: 'formatCurrency' },
     { call: 'formatCurrency', args: [] },
     { call: 'formatCurrency', args: { value: '128450', currency: 'USD' } },
-    { call: 'formatCurrency', args: { value: { path: '/revenue' }, currency: 'USD' } },
+    { call: 'formatCurrency', args: { value: { path: '/missing' }, currency: 'USD' } },
     { call: 'formatCurrency', args: { value: Infinity, currency: 'USD' } },
     { call: 'formatCurrency', args: { value: 128450, currency: 'invalid' } },
     { call: 'formatCurrency', args: { value: 128450, currency: 123 } },
@@ -89,11 +88,23 @@ describe('artifacts MetricCard', () => {
         textFallback: 'Monthly Revenue: $128,450.',
         components: [{ id: 'root', component: 'MetricCard', value }],
       }));
-      expect(host.querySelector('.ui-artifact-metric')).to.equal(null);
+      expect(!!host.querySelector('.ui-artifact-metric')).to.equal(false);
       expect(host.querySelector('.ui-artifact-fallback').textContent)
         .to.equal('Monthly Revenue: $128,450.');
       expect(host.textContent).not.to.contain('[object Object]');
     });
+  });
+
+  it('formats a currency call whose value is bound to the data model', () => {
+    const host = mount(renderUiArtifact({
+      dataModel: { revenue: 128450 },
+      components: [{
+        id: 'root',
+        component: 'MetricCard',
+        value: { call: 'formatCurrency', args: { value: { path: '/revenue' }, currency: 'USD', decimals: 0 } },
+      }],
+    }));
+    expect(host.querySelector('.ui-artifact-metric-value').textContent).to.equal('$128,450');
   });
 
   it('shows the standard unsupported-content message when no fallback is supplied', () => {
@@ -114,7 +125,7 @@ describe('artifacts MetricCard', () => {
   it('omits the trend row when trend is given without a change value', () => {
     const host = mount(metricArtifact({ label: 'Total Users', value: '12,847', trend: 'up' }));
 
-    expect(host.querySelector('.ui-artifact-metric-trend-up')).to.equal(null);
+    expect(!!host.querySelector('.ui-artifact-metric-trend-up')).to.equal(false);
   });
 
   it('applies a tone class to the value for semantic coloring', () => {

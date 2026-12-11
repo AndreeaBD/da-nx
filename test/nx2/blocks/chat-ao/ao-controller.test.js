@@ -472,6 +472,59 @@ describe('ao-controller ui artifacts', () => {
     expect(controller._messages).to.deep.equal([]);
     expect(updates).to.have.length(0);
   });
+
+  it('replaces the matching artifact in place on UI_ARTIFACT_UPDATED and keeps its data model', () => {
+    const { controller } = makeController();
+    const artifact = (text) => ({
+      id: 'artifact-1',
+      a2ui_surface: {
+        components: [{ id: 'root', component: 'Text', text: { path: '/t' } }],
+        data_model: { t: text },
+      },
+      text_fallback: text,
+    });
+    controller._handleServerEvent({ type: 'ui_artifact_created', data: { artifact: artifact('first') } });
+    controller._messages.push({ role: 'assistant', content: 'after' });
+
+    controller._handleServerEvent({ type: 'ui_artifact_updated', data: { artifact: artifact('second') } });
+
+    expect(controller._messages).to.have.length(2);
+    expect(controller._messages[0].uiArtifact.dataModel).to.deep.equal({ t: 'second' });
+    expect(controller._messages[0].uiArtifact.textFallback).to.equal('second');
+    expect(controller._messages[1].content).to.equal('after');
+  });
+
+  it('appends an updated artifact it has not seen yet', () => {
+    const { controller } = makeController();
+    controller._handleServerEvent({
+      type: 'ui_artifact_updated',
+      data: { artifact: { id: 'new', a2ui_surface: { components: [{ id: 'root', component: 'Text', text: 'x' }] } } },
+    });
+    expect(controller._messages.map((m) => m.uiArtifact?.id)).to.deep.equal(['new']);
+  });
+});
+
+describe('ao-controller connection', () => {
+  afterEach(resetMockIms);
+
+  const productContext = (environment) => [{
+    prodCtx: {
+      statusCode: 'ACTIVE',
+      serviceCode: 'acp',
+      fulfillable_data: JSON.stringify({ region: 'va7', environment }),
+    },
+  }];
+
+  it('sends the Experience Cloud shell URL that matches the AO environment', async () => {
+    const { controller } = makeController();
+    setMockIms({ projectedProductContext: productContext('stage') });
+    expect((await controller._connectionInfo()).authFrame['x-experience-url'])
+      .to.equal('https://experience-stage.adobe.com');
+
+    setMockIms({ projectedProductContext: productContext('prod') });
+    expect((await controller._connectionInfo()).authFrame['x-experience-url'])
+      .to.equal('https://experience.adobe.com');
+  });
 });
 
 describe('ao-controller tool-call activity', () => {

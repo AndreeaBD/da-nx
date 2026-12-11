@@ -168,7 +168,7 @@ describe('artifacts Badge', () => {
 
   [
     { label: undefined }, { label: '' }, { label: '  ' }, { label: { path: '/label' } },
-    { variant: 'purple' }, { fillStyle: 'unknown' }, { size: 'XS' },
+    { variant: 'unknown' }, { fillStyle: 'unknown' }, { size: 'XS' },
   ].forEach((unsupported) => {
     it(`falls back for unsupported Badge content ${JSON.stringify(unsupported)}`, () => {
       expectFallback('Badge', { label: 'Active', ...unsupported });

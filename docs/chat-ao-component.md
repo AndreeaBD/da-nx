@@ -865,18 +865,18 @@ Lit render function registered with `registerArtifact()`; `renderArtifactNode`
 resolves every field first, so components only ever see literals.
 
 - **Data layer** (`artifacts/utils/data-layer.js`): `{path}` bindings are JSON
-  pointers into the data model; relative paths resolve against the current
-  row scope (`ctx.scope`). `{call, args}` expressions support `fallback`,
+  pointers into the data model; inside a Repeater, relative paths resolve
+  against the current item. `{call, args}` expressions support `fallback`,
   `required`, `template` (ICU-style plural/select, `utils/template.js`), `equals`,
   `not`, `or`, `and`, `count`, `gte`, `lte`, `matches`, `stringify`, plus `pipe`
   and `branch`. `visible` takes a boolean or any expression. Unknown calls
   resolve to `undefined` instead of throwing.
 - **Actions** (`artifacts/utils/actions.js`): `setValue` writes the local data
-  model only inside a Tile's `writablePaths`; `sendToChat` bubbles an
-  `nx-a2ui-action` event that `chat-ao.js` submits as a user message; `openUrl`
-  is limited to https Experience Cloud, AEM author and da.live hosts;
-  `copyToClipboard`. `{event}` actions bubble as `nx-a2ui-action` too and are
-  otherwise ignored.
+  model only inside a Tile's `writablePaths` (Checkbox two-way binding uses the
+  same rule); `sendToChat` bubbles an `nx-a2ui-action` event that `chat-ao.js`
+  submits as a user message; `openUrl` is limited to https Experience Cloud,
+  AEM author and da.live hosts; `copyToClipboard`. `{event}` actions bubble
+  as `nx-a2ui-action` too and are otherwise ignored.
 - **Fallback:** one unsupported or failing component replaces the whole
   artifact with a single `textFallback`, never one per leaf.
 - **`ui_artifact_updated`** replaces the artifact with the same id in place

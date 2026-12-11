@@ -2,12 +2,8 @@ import { expect } from '@esm-bundle/chai';
 import { html, render } from 'da-lit';
 import { renderUiArtifact } from '../../../../../nx2/blocks/chat-ao/artifacts/index.js';
 import { registerArtifact } from '../../../../../nx2/blocks/chat-ao/artifacts/registry.js';
-import { runAction } from '../../../../../nx2/blocks/chat-ao/artifacts/utils/actions.js';
 
-// Test-only components that exercise the surface's action and view-state plumbing.
-registerArtifact('TestAction', ({ label, action }, ctx) => html`
-  <button type="button" class="test-action" @click=${() => runAction({ action, ctx })}>${label}</button>
-`);
+// Test-only component that exercises the surface's view-state plumbing.
 registerArtifact('TestViewState', (props, ctx) => {
   const { clicks = 0 } = ctx.getUiState(ctx.componentId);
   return html`<button type="button" class="test-view-state"
@@ -17,8 +13,8 @@ registerArtifact('TestViewState', (props, ctx) => {
 const D = '/tiles/root/draft';
 const call = (name, args) => ({ call: name, args });
 
-// Hand-written surface in the shape AO emits: flat records, a Tile-scoped draft model
-// and the functions the resolver supports.
+// Hand-written surface in the shape AO emits: flat records, a Tile-scoped draft model,
+// a Repeater with row-relative bindings and every function the resolver supports.
 const surface = () => ({
   id: 'artifact-1',
   title: 'Synthetic surface',
@@ -42,7 +38,8 @@ const surface = () => ({
     {
       id: 'body',
       component: 'Column',
-      children: ['heading', 'meta', 'hidden', 'total', 'select', 'send', 'event', 'view'],
+      gap: 8,
+      children: ['heading', 'meta', 'list', 'more', 'help', 'empty', 'hidden', 'send', 'open', 'view'],
     },
     {
       id: 'heading',
@@ -52,7 +49,7 @@ const surface = () => ({
         value: { n: call('count', { value: { path: `${D}/rows` } }) },
       }),
     },
-    { id: 'meta', component: 'Row', children: ['badge', 'link'] },
+    { id: 'meta', component: 'Row', gap: 4, children: ['badge', 'icon', 'status', 'image', 'link'] },
     {
       id: 'badge',
       component: 'Badge',
@@ -60,21 +57,34 @@ const surface = () => ({
         value: { path: `${D}/total` },
         cases: [[call('gte', { bound: 2 }), 'Many'], ['default', 'Few']],
       }),
-      variant: 'positive',
+      variant: 'seafoam',
     },
+    { id: 'icon', component: 'Icon', name: 'AlertDiamond', label: 'Info' },
+    { id: 'status', component: 'StatusLight', label: 'Published', variant: 'positive' },
+    { id: 'image', component: 'Image', src: 'https://example.com/a.png', alt: 'A' },
     { id: 'link', component: 'Link', label: 'Docs', href: 'https://experience.adobe.com/' },
-    { id: 'hidden', component: 'Text', text: 'Hidden', visible: call('equals', { value: { path: `${D}/heading` }, to: 'Other' }) },
-    { id: 'total', component: 'Text', text: call('stringify', { value: { path: `${D}/rows/1/selected` } }) },
+    { id: 'list', component: 'Repeater', items: { path: `${D}/rows` }, children: ['row'] },
+    { id: 'row', component: 'Checkbox', label: { path: 'title' }, isSelected: { path: 'selected' } },
+    { id: 'more', component: 'Disclosure', title: 'More', child: 'more-text' },
+    { id: 'more-text', component: 'Text', text: call('stringify', { value: { path: `${D}/total` } }) },
     {
-      id: 'select',
-      component: 'TestAction',
-      label: 'Select',
-      action: call('setValue', { path: `${D}/rows/1/selected`, value: true }),
+      id: 'help',
+      component: 'ContextualHelp',
+      content: 'About',
+      visible: call('or', { values: [call('gte', { value: call('fallback', { value: { path: `${D}/total` }, defaultValue: 0 }), bound: 1 }), false] }),
     },
+    {
+      id: 'empty',
+      component: 'IllustratedMessage',
+      title: 'Nothing here',
+      visible: call('and', { values: [call('not', { value: call('required', { value: { path: `${D}/rows` } }) }), true] }),
+    },
+    { id: 'hidden', component: 'Text', text: 'Hidden', visible: call('equals', { value: { path: `${D}/heading` }, to: 'Other' }) },
     {
       id: 'send',
-      component: 'TestAction',
+      component: 'Button',
       label: 'Apply',
+      fillStyle: 'outline',
       action: call('sendToChat', {
         message: call('template', {
           pattern: 'Apply {value}',
@@ -82,7 +92,7 @@ const surface = () => ({
         }),
       }),
     },
-    { id: 'event', component: 'TestAction', label: 'Refresh', action: { event: { name: 'refresh', context: { id: { path: `${D}/heading` } } } } },
+    { id: 'open', component: 'ActionButton', label: 'Refresh', icon: 'More', action: { event: { name: 'refresh', context: { id: { path: `${D}/heading` } } } } },
     { id: 'view', component: 'TestViewState' },
   ],
 });
@@ -95,46 +105,51 @@ function mount(artifact = surface()) {
 }
 
 const text = (host, selector) => host.querySelector(selector)?.textContent.trim();
-const button = (host, label) => [...host.querySelectorAll('button')]
-  .find((b) => b.textContent.trim() === label);
-const draft = (host) => host.querySelector('nx-a2ui-surface').model.tiles.root.draft;
 
 describe('artifacts surface', () => {
   afterEach(() => { document.body.innerHTML = ''; });
 
-  it('renders bindings, functions and visibility without a fallback', () => {
+  it('renders every component in the synthetic surface without a fallback', () => {
     const host = mount();
     expect(!!host.querySelector('.ui-artifact-fallback')).to.equal(false);
     expect(text(host, '.ui-artifact-title')).to.equal('Synthetic surface');
-    expect(text(host, '.ui-artifact-tile-title')).to.equal('Review');
+    expect(host.textContent).to.contain('Review');
     expect(host.textContent).to.contain('2 rows');
     expect(host.textContent).to.contain('Many');
-    expect(host.textContent).to.contain('Docs');
+    expect(host.querySelectorAll('.ui-artifact-checkbox')).to.have.length(2);
+    expect(host.textContent).to.contain('About');
+    expect(host.textContent).not.to.contain('Nothing here');
     expect(host.textContent).not.to.contain('Hidden');
   });
 
-  it('writes setValue inside the declared writable paths and re-renders', () => {
+  it('writes checkbox changes back to the row in the data model', () => {
     const host = mount();
-    expect(host.textContent).to.contain('false');
-    button(host, 'Select').click();
-    expect(draft(host).rows[1].selected).to.equal(true);
-    expect(host.textContent).not.to.contain('false');
+    const surfaceEl = host.querySelector('nx-a2ui-surface');
+    const [first, second] = host.querySelectorAll('.ui-artifact-checkbox input');
+    expect(first.checked).to.equal(true);
+    expect(second.checked).to.equal(false);
+    second.checked = true;
+    second.dispatchEvent(new Event('change'));
+    expect(surfaceEl.model.tiles.root.draft.rows[1].selected).to.equal(true);
+    expect(host.querySelectorAll('.ui-artifact-checkbox input')[1].checked).to.equal(true);
   });
 
   it('ignores writes outside the declared writable paths', () => {
     const artifact = surface();
     artifact.components[0].writablePaths = ['/elsewhere'];
     const host = mount(artifact);
-    button(host, 'Select').click();
-    expect(draft(host).rows[1].selected).to.equal(false);
+    const second = host.querySelectorAll('.ui-artifact-checkbox input')[1];
+    second.checked = true;
+    second.dispatchEvent(new Event('change'));
+    expect(host.querySelector('nx-a2ui-surface').model.tiles.root.draft.rows[1].selected).to.equal(false);
   });
 
   it('emits sendToChat and event actions with resolved values', () => {
     const host = mount();
     const events = [];
     host.addEventListener('nx-a2ui-action', (e) => events.push(e.detail));
-    button(host, 'Apply').click();
-    button(host, 'Refresh').click();
+    host.querySelector('button.ui-artifact-button').click();
+    host.querySelector('button.ui-artifact-action-button').click();
     expect(events).to.deep.equal([
       { name: 'sendToChat', message: 'Apply 2', artifactId: 'artifact-1' },
       { name: 'refresh', context: { id: 'Review' }, artifactId: 'artifact-1' },
@@ -164,6 +179,6 @@ describe('artifacts surface', () => {
     next.dataModel.tiles.root.draft.heading = 'Updated';
     render(renderUiArtifact(next), host);
     expect(text(host, '.test-view-state')).to.equal('0');
-    expect(text(host, '.ui-artifact-tile-title')).to.equal('Updated');
+    expect(host.textContent).to.contain('Updated');
   });
 });

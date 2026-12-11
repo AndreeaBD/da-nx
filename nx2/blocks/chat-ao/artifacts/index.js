@@ -17,6 +17,16 @@ import './inline-alert.js';
 import './text.js';
 import './link.js';
 import './badge.js';
+import './icon.js';
+import './image.js';
+import './status-light.js';
+import './disclosure.js';
+import './repeater.js';
+import './checkbox.js';
+import './button.js';
+import './action-button.js';
+import './illustrated-message.js';
+import './contextual-help.js';
 
 export { getRegisteredArtifactTypes } from './registry.js';
 

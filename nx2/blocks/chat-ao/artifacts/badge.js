@@ -1,7 +1,11 @@
 import { html, nothing } from 'da-lit';
 import { registerArtifact } from './registry.js';
 
-const VARIANTS = new Set(['accent', 'informative', 'neutral', 'positive', 'notice', 'negative']);
+const VARIANTS = new Set([
+  'accent', 'informative', 'neutral', 'positive', 'notice', 'negative',
+  'gray', 'red', 'orange', 'yellow', 'chartreuse', 'celery', 'green', 'seafoam', 'cyan', 'blue',
+  'indigo', 'purple', 'fuchsia', 'magenta', 'pink', 'turquoise', 'brown', 'cinnamon', 'silver',
+]);
 const FILLS = new Set(['bold', 'outline', 'subtle']);
 const SIZES = new Set(['S', 'M', 'L', 'XL']);
 
